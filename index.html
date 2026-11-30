@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Meal Mate — AI Fridge-to-Table Recipes</title>
+  <meta name="description" content="Snap a photo of your fridge and get healthy recipes instantly. Free, open-source, no account needed." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            sage: {
+              50: '#F2F9F4',
+              100: '#E1F2E6',
+              200: '#C3E5CE',
+              300: '#97D0AB',
+              400: '#64B582',
+              500: '#3D9960',
+              600: '#2D7B4B',
+              700: '#25623D',
+              800: '#204E33',
+              900: '#1B402B',
+            },
+            cream: '#FAFBF9',
+          },
+          boxShadow: {
+            'soft': '0 4px 20px -2px rgba(24, 48, 34, 0.06)',
+            'card': '0 10px 30px -5px rgba(24, 48, 34, 0.08)',
+            'pill': '0 2px 8px rgba(45, 123, 75, 0.14)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #F3F5F2;
+      color: #1A241E;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes floatUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-float-up {
+      animation: floatUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes scanLine {
+      0% { top: 8%; opacity: 0.4; }
+      50% { top: 88%; opacity: 1; }
+      100% { top: 8%; opacity: 0.4; }
+    }
+    .scanner-beam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, #3D9960, #97D0AB, #3D9960, transparent);
+      box-shadow: 0 0 14px #3D9960;
+      animation: scanLine 2.1s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center">
+
+  <!-- Mobile App Shell -->
+  <div class="w-full max-w-[440px] bg-cream min-h-screen flex flex-col shadow-2xl relative overflow-x-hidden border-x border-slate-200/70">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-cream/90 backdrop-blur-md px-5 pt-4 pb-3 border-b border-sage-100/80 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-sage-600 flex items-center justify-center text-white shadow-pill">
+          <!-- Leaf + Chef Fork Icon -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-lg font-extrabold tracking-tight text-slate-900 leading-none">Meal Mate</h1>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-sage-100 text-sage-700">Open</span>
+          </div>
+          <p class="text-[11px] text-slate-500 font-medium mt-0.5">No account • Free &amp; Open Source</p>
+        </div>
+      </div>
+
+      <!-- API Key / Settings Button -->
+      <button id="openSettingsBtn" aria-label="API Settings" class="p-2.5 rounded-xl bg-white border border-slate-200/80 text-slate-600 hover:text-sage-700 hover:border-sage-300 transition shadow-sm relative">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span id="apiDot" class="w-2 h-2 rounded-full bg-amber-400 absolute top-2 right-2"></span>
+      </button>
+    </header>
+
+    <!-- Main Scrollable Viewport -->
+    <main class="flex-1 px-5 pt-4 pb-28 space-y-5">
+
+      <!-- TAB 1: SCAN & COOK -->
+      <div id="tabScanView" class="space-y-5">
+
+        <!-- Hero Fridge Scanner Card -->
+        <section class="bg-white rounded-3xl p-4 shadow-card border border-sage-100/90">
+          <!-- Image Preview or Empty Dropzone -->
+          <div id="photoContainer" class="relative w-full h-52 rounded-2xl bg-sage-50/80 border-2 border-dashed border-sage-200 overflow-hidden flex flex-col items-center justify-center text-center transition-all">
+            
+            <!-- Empty Placeholder -->
+            <div id="photoPlaceholder" class="px-6 flex flex-col items-center">
+              <div class="w-12 h-12 rounded-2xl bg-white shadow-soft flex items-center justify-center text-sage-600 mb-2.5">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                  <circle cx="12" cy="13" r="3"/>
+                </svg>
+              </div>
+              <p class="text-sm font-bold text-slate-800">What’s inside your fridge?</p>
+              <p class="text-xs text-slate-500 mt-1 max-w-[230px]">Snap a photo or upload a picture to detect ingredients automatically.</p>
+            </div>
+
+            <!-- Uploaded Image Preview -->
+            <img id="fridgePreviewImg" alt="Fridge preview" class="hidden w-full h-full object-cover" />
+
+            <!-- Scanning Overlay -->
+            <div id="scanOverlay" class="hidden absolute inset-0 bg-slate-900/45 backdrop-blur-[2px] flex flex-col items-center justify-center text-white">
+              <div class="scanner-beam"></div>
+              <div class="px-4 py-2 rounded-full bg-slate-900/80 border border-white/15 text-xs font-semibold flex items-center gap-2">
+                <svg class="w-4 h-4 animate-spin text-sage-300" viewBox="0 0 24 24" fill="none">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                </svg>
+                Scanning ingredients...
+              </div>
+            </div>
+
+            <!-- Clear Image Button -->
+            <button id="clearPhotoBtn" class="hidden absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-slate-900/65 text-white flex items-center justify-center hover:bg-slate-900 transition" title="Remove photo">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M18 6 6 18M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Hidden File Inputs -->
+          <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+          <input id="galleryInput" type="file" accept="image/*" class="hidden" />
+
+          <!-- Primary Action Buttons -->
+          <div class="grid grid-cols-2 gap-2.5 mt-3.5">
+            <button id="snapBtn" class="flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-sage-600 hover:bg-sage-700 active:scale-[0.98] text-white font-bold text-sm shadow-pill transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                <circle cx="12" cy="13" r="3"/>
+              </svg>
+              Snap Fridge
+            </button>
+            <button id="uploadBtn" class="flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-sage-50 hover:bg-sage-100 active:scale-[0.98] text-sage-800 font-bold text-sm border border-sage-200/80 transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              Upload Photo
+            </button>
+          </div>
+
+          <!-- Try Sample Demo Fridge Link -->
+          <div class="mt-2.5 flex items-center justify-between px-1">
+            <span class="text-[11px] text-slate-400">No fridge photo handy?</span>
+            <button id="demoScanBtn" class="text-[11px] font-bold text-sage-700 hover:underline">
+              Try sample fridge scan →
+            </button>
+          </div>
+        </section>
+
+        <!-- Detected & Manual Ingredients Section -->
+        <section class="bg-white rounded-3xl p-4 shadow-soft border border-slate-100 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+              <span>Your Ingredients</span>
+              <span id="ingredientCount" class="text-xs font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-700">0</span>
+            </h2>
+            <button id="clearIngredientsBtn" class="hidden text-xs font-semibold text-slate-400 hover:text-rose-500 transition">
+              Clear all
+            </button>
+          </div>
+
+          <!-- Ingredient Chips Container -->
+          <div id="ingredientChips" class="flex flex-wrap gap-1.5 min-h-[28px]">
+            <p id="emptyIngredientsHint" class="text-xs text-slate-400 italic">Scan your fridge or add items below...</p>
+          </div>
+
+          <!-- Manual Add Input -->
+          <form id="addIngredientForm" class="flex gap-2 pt-1">
+            <input
+              id="manualIngredientInput"
+              type="text"
+              placeholder="Add item (e.g. chicken, spinach, eggs)..."
+              class="flex-1 bg-slate-50 border border-slate-200/90 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-sage-500 focus:bg-white transition"
+            />
+            <button type="submit" class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+              + Add
+            </button>
+          </form>
+
+          <!-- Quick Pantry Staples -->
+          <div class="pt-1">
+            <p class="text-[11px] font-semibold text-slate-400 mb-1.5">Quick add staples:</p>
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <button type="button" data-staple="Eggs" class="staple-btn shrink-0 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-sage-50 border border-slate-200/80 text-[11px] font-semibold text-slate-600 transition">+ Eggs</button>
+              <button type="button" data-staple="Chicken Breast" class="staple-btn shrink-0 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-sage-50 border border-slate-200/80 text-[11px] font-semibold text-slate-600 transition">+ Chicken</button>
+              <button type="button" data-staple="Spinach" class="staple-btn shrink-0 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-sage-50 border border-slate-200/80 text-[11px] font-semibold text-slate-600 transition">+ Spinach</button>
+              <button type="button" data-staple="Greek Yogurt" class="staple-btn shrink-0 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-sage-50 border border-slate-200/80 text-[11px] font-semibold text-slate-600 transition">+ Greek Yogurt</button>
+              <button type="button" data-staple="Tomatoes" class="staple-btn shrink-0 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-sage-50 border border-slate-200/80 text-[11px] font-semibold text-slate-600 transition">+ Tomatoes</button>
+              <button type="button" data-staple="Avocado" class="staple-btn shrink-0 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-sage-50 border border-slate-200/80 text-[11px] font-semibold text-slate-600 transition">+ Avocado</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dietary Preference Filter Pills -->
+        <section class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Healthy Goal</h3>
+          </div>
+          <div id="dietPills" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            <button data-diet="Balanced Healthy" class="diet-pill active shrink-0 px-3.5 py-2 rounded-full text-xs font-bold bg-sage-600 text-white shadow-pill transition">Balanced</button>
+            <button data-diet="High Protein" class="diet-pill shrink-0 px-3.5 py-2 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200/90 hover:border-sage-300 transition">High Protein</button>
+            <button data-diet="Quick Under 20 Mins" class="diet-pill shrink-0 px-3.5 py-2 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200/90 hover:border-sage-300 transition">Quick &lt;20m</button>
+            <button data-diet="Vegetarian" class="diet-pill shrink-0 px-3.5 py-2 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200/90 hover:border-sage-300 transition">Vegetarian</button>
+            <button data-diet="Low Carb" class="diet-pill shrink-0 px-3.5 py-2 rounded-full text-xs font-bold bg-white text-slate-600 border border-slate-200/90 hover:border-sage-300 transition">Low Carb</button>
+          </div>
+        </section>
+
+        <!-- Generate Healthy Recipes CTA -->
+        <button id="generateRecipesBtn" class="w-full py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-extrabold text-sm shadow-card flex items-center justify-center gap-2 transition disabled:opacity-50">
+          <svg class="w-4 h-4 text-sage-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+          </svg>
+          <span>Find Healthy Recipes</span>
+        </button>
+
+        <!-- Error / Info Toast Banner -->
+        <div id="statusBanner" class="hidden rounded-2xl p-3.5 text-xs font-medium bg-amber-50 border border-amber-200 text-amber-900"></div>
+
+        <!-- Generated Recipes Results -->
+        <section id="recipesSection" class="space-y-3.5 pt-1">
+          <div class="flex items-center justify-between px-1">
+            <h2 class="text-base font-extrabold text-slate-900">Healthy Ideas For You</h2>
+            <span id="recipeSourceBadge" class="text-[11px] font-semibold text-sage-700 bg-sage-100 px-2.5 py-0.5 rounded-full">Ready to cook</span>
+          </div>
+          <div id="recipesList" class="space-y-3.5"></div>
+        </section>
+      </div>
+
+      <!-- TAB 2: SAVED FAVORITES (LOCAL STORAGE) -->
+      <div id="tabSavedView" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Saved Recipes</h2>
+            <p class="text-xs text-slate-500">Stored locally on your device — no login required.</p>
+          </div>
+          <span id="savedBadgeCount" class="text-xs font-bold px-2.5 py-1 rounded-full bg-sage-100 text-sage-700">0 saved</span>
+        </div>
+        <div id="savedRecipesList" class="space-y-3.5"></div>
+      </div>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 w-full max-w-[440px] bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-6 py-2.5 flex items-center justify-around z-30">
+      <button id="navScanBtn" class="flex flex-col items-center gap-1 text-sage-700 font-bold text-xs">
+        <div class="px-4 py-1 rounded-full bg-sage-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+            <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+            <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+            <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+            <line x1="7" y1="12" x2="17" y2="12"/>
+          </svg>
+        </div>
+        <span>Fridge Scan</span>
+      </button>
+
+      <button id="navSavedBtn" class="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-700 font-semibold text-xs transition">
+        <div class="px-4 py-1 rounded-full">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+          </svg>
+        </div>
+        <span>Saved (<span id="navSavedCount">0</span>)</span>
+      </button>
+    </nav>
+
+    <!-- RECIPE DETAIL MODAL -->
+    <div id="recipeModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
+      <div class="bg-white w-full max-w-[440px] max-h-[90vh] rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col shadow-2xl animate-float-up">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <span id="modalTag" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-sage-100 text-sage-700">Healthy Pick</span>
+          <div class="flex items-center gap-2">
+            <button id="modalSaveBtn" class="p-2 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-500 transition" title="Save recipe">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+              </svg>
+            </button>
+            <button id="closeModalBtn" class="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M18 6 6 18M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="modalBody" class="p-5 overflow-y-auto space-y-5">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <!-- OPEN-SOURCE API KEY / SETTINGS MODAL -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-[400px] rounded-3xl p-5 shadow-2xl space-y-4 animate-float-up">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-extrabold text-slate-900">Open-Source AI Setup</h3>
+          <button id="closeSettingsBtn" class="p-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M18 6 6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Meal Mate runs 100% client-side with <strong>zero accounts or tracking</strong>. Add a free Google Gemini API key to scan real fridge photos with AI Vision, or use the built-in offline recipe engine anytime.
+        </p>
+        <div class="space-y-1.5">
+          <label for="geminiApiKeyInput" class="text-xs font-bold text-slate-700">Gemini API Key (stored only in your browser)</label>
+          <input id="geminiApiKeyInput" type="password" placeholder="AIzaSy..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono focus:outline-none focus:border-sage-500" />
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-xs font-bold text-sage-700 hover:underline">Get free API key ↗</a>
+          <div class="flex gap-2">
+            <button id="clearApiKeyBtn" class="px-3 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100">Clear</button>
+            <button id="saveApiKeyBtn" class="px-4 py-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-xs font-bold shadow-pill">Save Key</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ==========================================
+    // MEAL MATE — OPEN-SOURCE CLIENT-SIDE APP
+    // ==========================================
+
+    const STORAGE_KEYS = {
+      API_KEY: 'mealmate_gemini_api_key',
+      SAVED_RECIPES: 'mealmate_saved_recipes_v1',
+    };
+
+    // App State
+    const state = {
+      ingredients: ['Eggs', 'Spinach', 'Cherry Tomatoes', 'Feta Cheese'],
+      selectedDiet: 'Balanced Healthy',
+      recipes: [],
+      savedRecipes: JSON.parse(localStorage.getItem(STORAGE_KEYS.SAVED_RECIPES) || '[]'),
+      apiKey: localStorage.getItem(STORAGE_KEYS.API_KEY) || '',
+      activeRecipe: null,
+      imageBase64: null,
+      imageMimeType: null,
+    };
+
+    // Curated Healthy Fallback Recipes (Works out of the box with 0 setup!)
+    const BUILTIN_RECIPES = [
+      {
+        id: 'med-spinach-frittata',
+        title: 'Mediterranean Spinach & Feta Frittata',
+        tagline: 'Fluffy oven-or-skillet eggs loaded with wilted greens & sweet tomatoes',
+        prepTime: '15 mins',
+        calories: 340,
+        protein: '24g',
+        diet: 'Balanced Healthy',
+        matchIngredients: ['Eggs', 'Spinach', 'Cherry Tomatoes', 'Feta Cheese'],
+        ingredients: [
+          '4 large eggs',
+          '2 cups fresh spinach, roughly chopped',
+          '1/2 cup cherry tomatoes, halved',
+          '40g feta cheese, crumbled',
+          '1 tsp extra virgin olive oil',
+          'Pinch of black pepper & dried oregano'
+        ],
+        steps: [
+          'Whisk the eggs in a bowl with black pepper and a pinch of oregano until light and frothy.',
+          'Heat olive oil in a small non-stick skillet over medium heat. Add spinach and cherry tomatoes for 2 minutes until wilted.',
+          'Pour the whisked eggs evenly over the vegetables and scatter crumbled feta on top.',
+          'Cover with a lid and cook on low heat for 6–8 minutes until the center is just set. Slice and serve warm.'
+        ]
+      },
+      {
+        id: 'green-power-bowl',
+        title: '10-Minute Avocado & Egg Protein Bowl',
+        tagline: 'Nutrient-dense breakfast or light lunch packed with healthy fats',
+        prepTime: '10 mins',
+        calories: 410,
+        protein: '21g',
+        diet: 'Quick Under 20 Mins',
+        matchIngredients: ['Eggs', 'Avocado', 'Spinach', 'Tomatoes'],
+        ingredients: [
+          '2 soft-boiled or poached eggs',
+          '1/2 ripe avocado, sliced',
+          '2 cups baby spinach',
+          '1 medium tomato, diced',
+          '1 tsp lemon juice & olive oil',
+          'Sea salt & chili flakes to taste'
+        ],
+        steps: [
+          'Bring a small pot of water to a gentle boil and cook eggs for 6.5 minutes for jammy yolks, then cool in cold water.',
+          'Toss fresh baby spinach and diced tomatoes with lemon juice, olive oil, and a pinch of sea salt.',
+          'Peel and halve the eggs, arrange over the greens alongside sliced avocado, and finish with chili flakes.'
+        ]
+      },
+      {
+        id: 'herb-chicken-skillet',
+        title: 'Lemon Herb Chicken & Tomato Skillet',
+        tagline: 'Lean high-protein one-pan dinner with blistered cherry tomatoes',
+        prepTime: '20 mins',
+        calories: 390,
+        protein: '42g',
+        diet: 'High Protein',
+        matchIngredients: ['Chicken Breast', 'Cherry Tomatoes', 'Spinach'],
+        ingredients: [
+          '250g chicken breast, sliced into thin cutlets',
+          '1 cup cherry tomatoes',
+          '2 handfuls fresh spinach',
+          '1 tbsp olive oil & 1 clove garlic, minced',
+          'Juice of 1/2 lemon & dried Italian herbs'
+        ],
+        steps: [
+          'Season chicken cutlets with salt, pepper, and Italian herbs.',
+          'Sear chicken in olive oil over medium-high heat for 4 minutes per side until golden and cooked through.',
+          'Toss garlic and cherry tomatoes into the same pan for 3 minutes until tomatoes blister, then fold in spinach until wilted.',
+          'Squeeze fresh lemon juice over the skillet and serve immediately.'
+        ]
+      }
+    ];
+
+    // DOM Elements
+    const els = {
+      snapBtn: document.getElementById('snapBtn'),
+      uploadBtn: document.getElementById('uploadBtn'),
+      cameraInput: document.getElementById('cameraInput'),
+      galleryInput: document.getElementById('galleryInput'),
+      photoPlaceholder: document.getElementById('photoPlaceholder'),
+      fridgePreviewImg: document.getElementById('fridgePreviewImg'),
+      scanOverlay: document.getElementById('scanOverlay'),
+      clearPhotoBtn: document.getElementById('clearPhotoBtn'),
+      demoScanBtn: document.getElementById('demoScanBtn'),
+      ingredientChips: document.getElementById('ingredientChips'),
+      ingredientCount: document.getElementById('ingredientCount'),
+      clearIngredientsBtn: document.getElementById('clearIngredientsBtn'),
+      addIngredientForm: document.getElementById('addIngredientForm'),
+      manualIngredientInput: document.getElementById('manualIngredientInput'),
+      dietPills: document.getElementById('dietPills'),
+      generateRecipesBtn: document.getElementById('generateRecipesBtn'),
+      statusBanner: document.getElementById('statusBanner'),
+      recipesList: document.getElementById('recipesList'),
+      recipeSourceBadge: document.getElementById('recipeSourceBadge'),
+      tabScanView: document.getElementById('tabScanView'),
+      tabSavedView: document.getElementById('tabSavedView'),
+      navScanBtn: document.getElementById('navScanBtn'),
+      navSavedBtn: document.getElementById('navSavedBtn'),
+      navSavedCount: document.getElementById('navSavedCount'),
+      savedBadgeCount: document.getElementById('savedBadgeCount'),
+      savedRecipesList: document.getElementById('savedRecipesList'),
+      recipeModal: document.getElementById('recipeModal'),
+      modalBody: document.getElementById('modalBody'),
+      modalTag: document.getElementById('modalTag'),
+      modalSaveBtn: document.getElementById('modalSaveBtn'),
+      closeModalBtn: document.getElementById('closeModalBtn'),
+      openSettingsBtn: document.getElementById('openSettingsBtn'),
+      settingsModal: document.getElementById('settingsModal'),
+      closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+      geminiApiKeyInput: document.getElementById('geminiApiKeyInput'),
+      saveApiKeyBtn: document.getElementById('saveApiKeyBtn'),
+      clearApiKeyBtn: document.getElementById('clearApiKeyBtn'),
+      apiDot: document.getElementById('apiDot'),
+    };
+
+    // Initialize App
+    function init() {
+      updateApiIndicator();
+      renderIngredients();
+      state.recipes = BUILTIN_RECIPES;
+      renderRecipes(state.recipes);
+      updateSavedCounters();
+      bindEvents();
+    }
+
+    function updateApiIndicator() {
+      if (state.apiKey && state.apiKey.trim().length > 10) {
+        els.apiDot.classList.remove('bg-amber-400');
+        els.apiDot.classList.add('bg-emerald-500');
+      } else {
+        els.apiDot.classList.remove('bg-emerald-500');
+        els.apiDot.classList.add('bg-amber-400');
+      }
+    }
+
+    function showBanner(msg, type = 'info') {
+      els.statusBanner.textContent = msg;
+      els.statusBanner.classList.remove('hidden', 'bg-amber-50', 'border-amber-200', 'text-amber-900', 'bg-sage-50', 'border-sage-200', 'text-sage-900');
+      if (type === 'success') {
+        els.statusBanner.classList.add('bg-sage-50', 'border-sage-200', 'text-sage-900');
+      } else {
+        els.statusBanner.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-900');
+      }
+    }
+
+    function hideBanner() {
+      els.statusBanner.classList.add('hidden');
+    }
+
+    // Render Ingredient Chips
+    function renderIngredients() {
+      els.ingredientCount.textContent = state.ingredients.length;
+      els.clearIngredientsBtn.classList.toggle('hidden', state.ingredients.length === 0);
+
+      if (state.ingredients.length === 0) {
+        els.ingredientChips.innerHTML = `<p class="text-xs text-slate-400 italic">Scan your fridge or add items below...</p>`;
+        return;
+      }
+
+      els.ingredientChips.innerHTML = state.ingredients
+        .map(
+          (item, index) => `
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sage-50 border border-sage-200/90 text-sage-900 text-xs font-bold animate-float-up">
+            <span>${escapeHtml(item)}</span>
+            <button type="button" onclick="removeIngredient(${index})" aria-label="Remove ${escapeHtml(item)}" class="w-4 h-4 rounded-full hover:bg-sage-200/80 flex items-center justify-center text-sage-700">
+              ×
+            </button>
+          </span>
+        `
+        )
+        .join('');
+    }
+
+    window.removeIngredient = function (index) {
+      state.ingredients.splice(index, 1);
+      renderIngredients();
+    };
+
+    function addIngredient(name) {
+      const cleaned = name.trim();
+      if (!cleaned) return;
+      const formatted = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+      const exists = state.ingredients.some((i) => i.toLowerCase() === formatted.toLowerCase());
+      if (!exists) {
+        state.ingredients.push(formatted);
+        renderIngredients();
+      }
+    }
+
+    // Handle Image Upload / Camera Capture
+    function handleImageFile(file) {
+      if (!file) return;
+      hideBanner();
+
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const dataUrl = e.target.result;
+        els.fridgePreviewImg.src = dataUrl;
+        els.fridgePreviewImg.classList.remove('hidden');
+        els.photoPlaceholder.classList.add('hidden');
+        els.clearPhotoBtn.classList.remove('hidden');
+
+        // Extract base64 payload
+        const [meta, base64Data] = dataUrl.split(',');
+        state.imageBase64 = base64Data;
+        state.imageMimeType = meta.match(/:(.*?);/)[1] || 'image/jpeg';
+
+        await analyzeFridgePhoto();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Analyze Fridge Photo via Gemini Vision API (or friendly demo prompt if no key set)
+    async function analyzeFridgePhoto() {
+      els.scanOverlay.classList.remove('hidden');
+
+      if (!state.apiKey) {
+        // Simulate scanning for instant zero-key usability
+        await new Promise((r) => setTimeout(r, 1400));
+        els.scanOverlay.classList.add('hidden');
+        showBanner('Photo loaded! Add a free Gemini API key in ⚙️ Settings for live AI fridge vision, or tap "Try sample fridge scan".');
+        return;
+      }
+
+      try {
+        const prompt =
+          'Identify all visible edible food ingredients in this fridge/pantry photo. Return ONLY a valid JSON array of short ingredient strings, e.g. ["Eggs", "Milk", "Spinach", "Chicken Breast"]. No markdown.';
+
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: prompt },
+                    {
+                      inline_data: {
+                        mime_type: state.imageMimeType,
+                        data: state.imageBase64,
+                      },
+                    },
+                  ],
+                },
+              ],
+            }),
+          }
+        );
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error?.message || 'Vision scan failed');
+
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+        const jsonClean = rawText.replace(/```json|```/g, '').trim();
+        const detected = JSON.parse(jsonClean);
+
+        if (Array.isArray(detected) && detected.length > 0) {
+          state.ingredients = detected.map((item) => item.trim());
+          renderIngredients();
+          showBanner(`Detected ${detected.length} ingredients from your fridge!`, 'success');
+          await generateRecipes();
+        } else {
+          showBanner('Could not clearly spot ingredients—try adding items manually below.');
+        }
+      } catch (err) {
+        console.error(err);
+        showBanner(`AI Vision note: ${err.message}. You can still edit ingredients manually.`);
+      } finally {
+        els.scanOverlay.classList.add('hidden');
+      }
+    }
+
+    // Generate Healthy Recipes
+    async function generateRecipes() {
+      if (state.ingredients.length === 0) {
+        showBanner('Please scan a fridge photo or add at least one ingredient first.');
+        return;
+      }
+
+      hideBanner();
+      const btn = els.generateRecipesBtn;
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<span>Cooking up healthy recipes...</span>`;
+
+      // If user has configured a Gemini API Key, generate live custom recipes
+      if (state.apiKey) {
+        try {
+          const prompt = `You are Meal Mate, a healthy home-cooking assistant.
+Available fridge ingredients: ${state.ingredients.join(', ')}.
+Dietary goal: ${state.selectedDiet}.
+Create 3 healthy, practical, delicious recipes using mainly these ingredients (plus basic pantry staples like olive oil, salt, pepper, garlic, lemon).
+Return ONLY a valid JSON array of 3 objects with exact keys:
+"id" (string slug),
+"title" (string),
+"tagline" (short appetizing 1-line description),
+"prepTime" (e.g. "18 mins"),
+"calories" (number, e.g. 380),
+"protein" (string, e.g. "32g"),
+"diet" (string matching "${state.selectedDiet}"),
+"ingredients" (array of strings with measurements),
+"steps" (array of clear step-by-step strings).
+No markdown fences.`;
+
+          const response = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+              }),
+            }
+          );
+
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error?.message || 'Recipe generation failed');
+
+          const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+          const cleaned = rawText.replace(/```json|```/g, '').trim();
+          const aiRecipes = JSON.parse(cleaned);
+
+          if (Array.isArray(aiRecipes) && aiRecipes.length > 0) {
+            state.recipes = aiRecipes;
+            els.recipeSourceBadge.textContent = 'AI Tailored';
+            renderRecipes(state.recipes);
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+            return;
+          }
+        } catch (err) {
+          console.error(err);
+          showBanner(`Using offline healthy recipes (${err.message})`);
+        }
+      }
+
+      // Built-in Smart Matching Engine (Works 100% offline with no API key)
+      await new Promise((r) => setTimeout(r, 450));
+      const userLower = state.ingredients.map((i) => i.toLowerCase());
+      const customIngredientList = state.ingredients.join(', ');
+
+      // Dynamically tailor a custom recipe card plus matched built-in recipes
+      const customRecipe = {
+        id: 'custom-fridge-medley-' + Date.now(),
+        title: `Fresh ${state.ingredients.slice(0, 2).join(' & ')} Wholesome Skillet`,
+        tagline: `Custom ${state.selectedDiet.toLowerCase()} meal built from your exact fridge items`,
+        prepTime: '18 mins',
+        calories: 365,
+        protein: '26g',
+        diet: state.selectedDiet,
+        ingredients: [
+          ...state.ingredients.map((item) => `1 portion ${item}, prepped & chopped`),
+          '1 tbsp extra virgin olive oil',
+          '1 clove garlic, crushed',
+          'Sea salt, cracked black pepper & fresh herbs',
+        ],
+        steps: [
+          `Prep and chop your ${customIngredientList} into bite-sized pieces.`,
+          'Warm olive oil and crushed garlic in a wide skillet over medium heat for 1 minute until fragrant.',
+          `Add the heartier ingredients from (${customIngredientList}) first and sauté for 5–6 minutes until tender-crisp.`,
+          'Fold in delicate greens or herbs during the final 2 minutes, season to taste, and serve warm.',
+        ],
+      };
+
+      const matched = BUILTIN_RECIPES.filter((r) =>
+        r.matchIngredients.some((m) => userLower.some((u) => m.toLowerCase().includes(u) || u.includes(m.toLowerCase())))
+      );
+
+      state.recipes = [customRecipe, ...(matched.length ? matched : BUILTIN_RECIPES.slice(0, 2))];
+      els.recipeSourceBadge.textContent = `${state.recipes.length} Matches`;
+      renderRecipes(state.recipes);
+
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+    }
+
+    // Render Recipe Cards
+    function renderRecipes(recipes, container = els.recipesList, isSavedTab = false) {
+      if (!recipes || recipes.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-slate-100 shadow-soft">
+            <p class="text-sm font-bold text-slate-700">${isSavedTab ? 'No saved recipes yet' : 'No recipes yet'}</p>
+            <p class="text-xs text-slate-400 mt-1">${isSavedTab ? 'Tap the heart icon on any recipe to save it locally on your phone.' : 'Add ingredients above and tap Find Healthy Recipes.'}</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = recipes
+        .map((recipe) => {
+          const isSaved = state.savedRecipes.some((s) => s.id === recipe.id);
+          return `
+          <article class="bg-white rounded-3xl p-4 shadow-soft border border-slate-100 hover:border-sage-200 transition animate-float-up">
+            <div class="flex items-start justify-between gap-3">
+              <div class="space-y-1 cursor-pointer flex-1" onclick="openRecipeModal('${recipe.id}', ${isSavedTab})">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-sage-50 text-sage-700 border border-sage-200/60">${escapeHtml(recipe.diet || 'Healthy')}</span>
+                  <span class="text-[11px] font-semibold text-slate-400">• ${escapeHtml(recipe.prepTime)}</span>
+                </div>
+                <h3 class="text-base font-extrabold text-slate-900 leading-snug pt-0.5">${escapeHtml(recipe.title)}</h3>
+                <p class="text-xs text-slate-500 line-clamp-2">${escapeHtml(recipe.tagline)}</p>
+              </div>
+
+              <button onclick="toggleSaveRecipe('${recipe.id}', ${isSavedTab})" aria-label="Save recipe" class="p-2 rounded-full ${isSaved ? 'bg-rose-50 text-rose-500' : 'bg-slate-50 text-slate-400 hover:text-rose-500'} transition shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="${isSaved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.2">
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                </svg>
+              </button>
+            </div>
+
+            <!-- Nutrition & Action Footer -->
+            <div class="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div class="flex items-center gap-3 text-xs font-bold text-slate-700">
+                <span class="flex items-center gap-1">
+                  <span class="w-2 h-2 rounded-full bg-sage-500"></span>
+                  ${recipe.calories} kcal
+                </span>
+                <span class="flex items-center gap-1">
+                  <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                  ${escapeHtml(recipe.protein)} protein
+                </span>
+              </div>
+
+              <button onclick="openRecipeModal('${recipe.id}', ${isSavedTab})" class="text-xs font-extrabold text-sage-700 hover:text-sage-800 flex items-center gap-1">
+                Cook now <span>→</span>
+              </button>
+            </div>
+          </article>
+        `;
+        })
+        .join('');
+    }
+
+    // Open Recipe Details Modal
+    window.openRecipeModal = function (id, fromSaved = false) {
+      const sourceList = fromSaved ? state.savedRecipes : state.recipes;
+      const recipe = sourceList.find((r) => r.id === id) || state.savedRecipes.find((r) => r.id === id);
+      if (!recipe) return;
+
+      state.activeRecipe = recipe;
+      els.modalTag.textContent = `${recipe.prepTime} • ${recipe.calories} kcal`;
+      updateModalSaveButton();
+
+      els.modalBody.innerHTML = `
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900 leading-tight">${escapeHtml(recipe.title)}</h2>
+          <p class="text-xs text-slate-500 mt-1">${escapeHtml(recipe.tagline)}</p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-sage-50/80 rounded-2xl p-2.5 border border-sage-100">
+            <p class="text-[10px] font-bold uppercase text-slate-400">Time</p>
+            <p class="text-xs font-extrabold text-slate-800 mt-0.5">${escapeHtml(recipe.prepTime)}</p>
+          </div>
+          <div class="bg-sage-50/80 rounded-2xl p-2.5 border border-sage-100">
+            <p class="text-[10px] font-bold uppercase text-slate-400">Calories</p>
+            <p class="text-xs font-extrabold text-slate-800 mt-0.5">${recipe.calories} kcal</p>
+          </div>
+          <div class="bg-sage-50/80 rounded-2xl p-2.5 border border-sage-100">
+            <p class="text-[10px] font-bold uppercase text-slate-400">Protein</p>
+            <p class="text-xs font-extrabold text-slate-800 mt-0.5">${escapeHtml(recipe.protein)}</p>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Ingredients</h3>
+          <ul class="space-y-1.5">
+            ${recipe.ingredients
+              .map(
+                (ing) => `
+              <li class="flex items-start gap-2 text-xs font-medium text-slate-700 bg-slate-50 px-3 py-2 rounded-xl">
+                <span class="text-sage-600 font-bold">✓</span>
+                <span>${escapeHtml(ing)}</span>
+              </li>
+            `
+              )
+              .join('')}
+          </ul>
+        </div>
+
+        <div class="space-y-2.5 pb-3">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Step-by-Step Instructions</h3>
+          <ol class="space-y-2.5">
+            ${recipe.steps
+              .map(
+                (step, idx) => `
+              <li class="flex gap-3 text-xs text-slate-700 leading-relaxed">
+                <span class="w-5 h-5 rounded-full bg-sage-600 text-white font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+                <span>${escapeHtml(step)}</span>
+              </li>
+            `
+              )
+              .join('')}
+          </ol>
+        </div>
+      `;
+
+      els.recipeModal.classList.remove('hidden');
+    };
+
+    function updateModalSaveButton() {
+      if (!state.activeRecipe) return;
+      const isSaved = state.savedRecipes.some((s) => s.id === state.activeRecipe.id);
+      els.modalSaveBtn.className = `p-2 rounded-full transition ${
+        isSaved ? 'bg-rose-50 text-rose-500' : 'bg-slate-100 text-slate-600 hover:text-rose-500'
+      }`;
+      els.modalSaveBtn.querySelector('svg').setAttribute('fill', isSaved ? 'currentColor' : 'none');
+    }
+
+    // Save / Unsave Recipe to LocalStorage
+    window.toggleSaveRecipe = function (id, refreshSavedTab = false) {
+      const existingIdx = state.savedRecipes.findIndex((r) => r.id === id);
+      if (existingIdx >= 0) {
+        state.savedRecipes.splice(existingIdx, 1);
+      } else {
+        const recipe = state.recipes.find((r) => r.id === id) || state.activeRecipe;
+        if (recipe) state.savedRecipes.unshift(recipe);
+      }
+
+      localStorage.setItem(STORAGE_KEYS.SAVED_RECIPES, JSON.stringify(state.savedRecipes));
+      updateSavedCounters();
+      renderRecipes(state.recipes);
+      if (refreshSavedTab || !els.tabSavedView.classList.contains('hidden')) {
+        renderRecipes(state.savedRecipes, els.savedRecipesList, true);
+      }
+      updateModalSaveButton();
+    };
+
+    function updateSavedCounters() {
+      const count = state.savedRecipes.length;
+      els.navSavedCount.textContent = count;
+      els.savedBadgeCount.textContent = `${count} saved`;
+    }
+
+    // Event Listeners
+    function bindEvents() {
+      // Camera & Upload
+      els.snapBtn.addEventListener('click', () => els.cameraInput.click());
+      els.uploadBtn.addEventListener('click', () => els.galleryInput.click());
+      els.cameraInput.addEventListener('change', (e) => handleImageFile(e.target.files[0]));
+      els.galleryInput.addEventListener('change', (e) => handleImageFile(e.target.files[0]));
+
+      // Clear Photo
+      els.clearPhotoBtn.addEventListener('click', () => {
+        els.fridgePreviewImg.src = '';
+        els.fridgePreviewImg.classList.add('hidden');
+        els.photoPlaceholder.classList.remove('hidden');
+        els.clearPhotoBtn.classList.add('hidden');
+        els.cameraInput.value = '';
+        els.galleryInput.value = '';
+        state.imageBase64 = null;
+        hideBanner();
+      });
+
+      // Sample Fridge Demo Scan
+      els.demoScanBtn.addEventListener('click', async () => {
+        els.scanOverlay.classList.remove('hidden');
+        await new Promise((r) => setTimeout(r, 900));
+        els.scanOverlay.classList.add('hidden');
+        state.ingredients = ['Chicken Breast', 'Cherry Tomatoes', 'Baby Spinach', 'Avocado', 'Eggs', 'Greek Yogurt'];
+        renderIngredients();
+        showBanner('Sample fridge scanned! 6 fresh ingredients detected.', 'success');
+        await generateRecipes();
+      });
+
+      // Add Manual Ingredient
+      els.addIngredientForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        addIngredient(els.manualIngredientInput.value);
+        els.manualIngredientInput.value = '';
+      });
+
+      // Quick Staples
+      document.querySelectorAll('.staple-btn').forEach((btn) => {
+        btn.addEventListener('click', () => addIngredient(btn.dataset.staple));
+      });
+
+      // Clear Ingredients
+      els.clearIngredientsBtn.addEventListener('click', () => {
+        state.ingredients = [];
+        renderIngredients();
+      });
+
+      // Diet Pills
+      document.querySelectorAll('.diet-pill').forEach((pill) => {
+        pill.addEventListener('click', () => {
+          document.querySelectorAll('.diet-pill').forEach((p) => {
+            p.classList.remove('bg-sage-600', 'text-white', 'shadow-pill');
+            p.classList.add('bg-white', 'text-slate-600', 'border', 'border-slate-200/90');
+          });
+          pill.classList.remove('bg-white', 'text-slate-600', 'border', 'border-slate-200/90');
+          pill.classList.add('bg-sage-600', 'text-white', 'shadow-pill');
+          state.selectedDiet = pill.dataset.diet;
+        });
+      });
+
+      // Generate Recipes
+      els.generateRecipesBtn.addEventListener('click', generateRecipes);
+
+      // Bottom Tab Navigation
+      els.navScanBtn.addEventListener('click', () => {
+        els.tabScanView.classList.remove('hidden');
+        els.tabSavedView.classList.add('hidden');
+        els.navScanBtn.classList.replace('text-slate-400', 'text-sage-700');
+        els.navScanBtn.querySelector('div').classList.add('bg-sage-100');
+        els.navSavedBtn.classList.replace('text-sage-700', 'text-slate-400');
+        els.navSavedBtn.querySelector('div').classList.remove('bg-sage-100');
+      });
+
+      els.navSavedBtn.addEventListener('click', () => {
+        els.tabSavedView.classList.remove('hidden');
+        els.tabScanView.classList.add('hidden');
+        els.navSavedBtn.classList.replace('text-slate-400', 'text-sage-700');
+        els.navSavedBtn.querySelector('div').classList.add('bg-sage-100');
+        els.navScanBtn.classList.replace('text-sage-700', 'text-slate-400');
+        els.navScanBtn.querySelector('div').classList.remove('bg-sage-100');
+        renderRecipes(state.savedRecipes, els.savedRecipesList, true);
+      });
+
+      // Recipe Modal Controls
+      els.closeModalBtn.addEventListener('click', () => els.recipeModal.classList.add('hidden'));
+      els.recipeModal.addEventListener('click', (e) => {
+        if (e.target === els.recipeModal) els.recipeModal.classList.add('hidden');
+      });
+      els.modalSaveBtn.addEventListener('click', () => {
+        if (state.activeRecipe) toggleSaveRecipe(state.activeRecipe.id);
+      });
+
+      // Settings Modal Controls
+      els.openSettingsBtn.addEventListener('click', () => {
+        els.geminiApiKeyInput.value = state.apiKey;
+        els.settingsModal.classList.remove('hidden');
+      });
+      els.closeSettingsBtn.addEventListener('click', () => els.settingsModal.classList.add('hidden'));
+      els.settingsModal.addEventListener('click', (e) => {
+        if (e.target === els.settingsModal) els.settingsModal.classList.add('hidden');
+      });
+      els.saveApiKeyBtn.addEventListener('click', () => {
+        state.apiKey = els.geminiApiKeyInput.value.trim();
+        localStorage.setItem(STORAGE_KEYS.API_KEY, state.apiKey);
+        updateApiIndicator();
+        els.settingsModal.classList.add('hidden');
+        showBanner('API key saved locally in your browser! Ready for live AI fridge scans.', 'success');
+      });
+      els.clearApiKeyBtn.addEventListener('click', () => {
+        state.apiKey = '';
+        els.geminiApiKeyInput.value = '';
+        localStorage.removeItem(STORAGE_KEYS.API_KEY);
+        updateApiIndicator();
+        els.settingsModal.classList.add('hidden');
+        showBanner('API key cleared. Using built-in offline recipe engine.');
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    init();
+  </script>
+</body>
+</html>
